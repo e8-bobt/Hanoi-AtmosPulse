@@ -1,6 +1,6 @@
 // Hanoi AtmosPulse — service worker (eleventh8)
 // Đổi VERSION mỗi lần cập nhật index.html để máy người dùng tải bản mới.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = 'atmospulse-shell-' + VERSION;
 const RUNTIME = 'atmospulse-runtime-' + VERSION;
 
