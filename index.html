@@ -369,7 +369,9 @@
     </header>
 
     <!-- Main Dashboard Content -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+    <div id="offline-banner" class="hidden bg-amber-500 text-slate-950 text-xs font-bold text-center px-4 py-2">Không có kết nối mạng — dữ liệu đang hiển thị có thể đã cũ</div>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 flex flex-col gap-6">
 
         <!-- Loading Skeleton Overlay Banner -->
         <div id="loading-banner" class="hidden glass-card rounded-2xl p-4 border-sky-500/30 flex items-center justify-center gap-3 text-sky-300 text-sm">
@@ -837,6 +839,18 @@
         Chart.defaults.plugins.tooltip.titleFont = { family: "'Hammersmith One', 'CDA Independence Deck', sans-serif" };
 
         let currentDistrict = HANOI_DISTRICTS[0];
+
+        // Ghi nhớ khu vực đã chọn (localStorage, bọc try/catch vì có thể bị chặn ở chế độ riêng tư)
+        const DISTRICT_KEY = 'atmospulse.district';
+        function loadSavedDistrict() {
+            try {
+                const saved = HANOI_DISTRICTS.find(d => d.id === localStorage.getItem(DISTRICT_KEY));
+                if (saved) currentDistrict = saved;
+            } catch (e) { /* bỏ qua */ }
+        }
+        function saveDistrict(id) {
+            try { localStorage.setItem(DISTRICT_KEY, id); } catch (e) { /* bỏ qua */ }
+        }
         let cachedMainWeather = null;
         let cachedMainAir = null;
         let cachedBufferData = [];
@@ -1012,12 +1026,19 @@
                     </button>
                 `;
             }).join('');
+            // Cuộn nút đang chọn vào giữa thanh (quan trọng trên màn hình hẹp)
+            const active = Array.from(container.children).find(b => b.className.includes('bg-white'));
+            if (active) {
+                const left = active.getBoundingClientRect().left - container.getBoundingClientRect().left + container.scrollLeft;
+                container.scrollTo({ left: left - (container.clientWidth - active.offsetWidth) / 2 });
+            }
         }
 
         function selectDistrict(districtId) {
             const found = HANOI_DISTRICTS.find(d => d.id === districtId);
             if (!found || found.id === currentDistrict.id) return;
             currentDistrict = found;
+            saveDistrict(found.id);
             renderDistrictSelector();
             fetchAllData(true);
         }
@@ -1635,14 +1656,19 @@
         // ============================================================================
         // 9. BOOTSTRAP ON WINDOW LOAD
         // ============================================================================
-        window.addEventListener('offline', () => showToast('Mất kết nối mạng — số liệu đang hiển thị là lần cập nhật cuối', 'error'));
-        window.addEventListener('online', () => { showToast('Đã có mạng trở lại — đang cập nhật', 'success'); fetchAllData(false); });
+        function syncOfflineBanner() {
+            document.getElementById('offline-banner').classList.toggle('hidden', navigator.onLine);
+        }
+        window.addEventListener('offline', syncOfflineBanner);
+        window.addEventListener('online', () => { syncOfflineBanner(); fetchAllData(false); });
         if ('serviceWorker' in navigator && location.protocol !== 'file:') {
             window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW lỗi:', err)));
         }
 
         window.onload = function () {
+            loadSavedDistrict();
             renderDistrictSelector();
+            syncOfflineBanner();
             fetchAllData(false);
 
             // Auto-refresh every 10 minutes
