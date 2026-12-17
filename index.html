@@ -308,8 +308,16 @@
         }
         .animate-float { animation: float-slow 4s ease-in-out infinite; }
 
+        /* Radar vùng đệm (SVG) */
+                @keyframes radar-sweep-rot { to { transform: rotate(360deg); } }
+                .radar-sweep { transform-origin: 180px 180px; animation: radar-sweep-rot 9s linear infinite; }
+                @keyframes radar-flow { to { stroke-dashoffset: -14; } }
+                .radar-flow { stroke-dasharray: 7 7; animation: radar-flow 0.9s linear infinite; }
+                .radar-blip-ring { transform-box: fill-box; transform-origin: center; animation: radar-pulse 2.6s cubic-bezier(0, 0, 0.2, 1) infinite; }
+                .radar-label { paint-order: stroke; stroke: #223409; stroke-width: 3px; stroke-linejoin: round; }
+
         @media (prefers-reduced-motion: reduce) {
-            .animate-float, .radar-ping, .animate-pulse, .animate-bounce { animation: none !important; }
+            .animate-float, .radar-ping, .animate-pulse, .animate-bounce, .radar-sweep, .radar-flow, .radar-blip-ring { animation: none !important; }
         }
     </style>
 </head>
@@ -630,56 +638,17 @@
             <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                 
                 <!-- Left: Interactive Regional Wind Vector Map / Radar Compass (5 cols) -->
-                <div class="lg:col-span-5 bg-slate-950/70 rounded-2xl p-5 border border-white/10 relative flex flex-col items-center justify-center min-h-[290px]">
-                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-7 sm:mb-2">Mô phỏng Luồng Gió Vùng Đệm → Hà Nội</div>
-                    
-                    <!-- Compass Radar Visual -->
-                    <div class="relative w-56 h-56 sm:w-64 sm:h-64 rounded-full border border-dashed border-slate-700 flex items-center justify-center">
-                        <!-- Inner Concentric Ring -->
-                        <div class="w-36 h-36 sm:w-40 sm:h-40 rounded-full border border-slate-800 flex items-center justify-center">
-                            <!-- Center Hanoi Node -->
-                            <div class="relative z-10 w-16 h-16 rounded-full bg-sky-500/20 border-2 border-sky-400 flex flex-col items-center justify-center shadow-lg shadow-sky-500/20">
-                                <span class="text-[10px] font-bold text-sky-300">HÀ NỘI</span>
-                                <span id="radar-center-temp" class="text-xs font-mono font-extrabold text-white">--°</span>
-                            </div>
-                        </div>
+                <div class="lg:col-span-5 bg-slate-950/70 p-5 border border-white/10 relative flex flex-col items-center justify-center min-h-[290px]">
+                    <div class="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-4 text-center">Mô phỏng Luồng Gió Vùng Đệm → Hà Nội</div>
 
-                        <!-- North Node: Lạng Sơn / Mẫu Sơn -->
-                        <div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-slate-900 border border-cyan-500/40 px-2.5 py-1 rounded-lg text-center shadow-md">
-                            <div class="text-[10px] font-bold text-cyan-300">Bắc (Lạng Sơn)</div>
-                            <div id="radar-north-val" class="text-[10px] font-mono text-slate-300">--° | --</div>
-                        </div>
+                    <!-- Radar: vẽ bằng JS (buildRadarFrame) — vòng cự ly, la bàn, tia quét, chấm trạm theo đúng phương vị & khoảng cách thực -->
+                    <svg id="radar-svg" viewBox="0 0 360 360" class="w-full max-w-[340px] h-auto" role="img" aria-label="Radar vùng đệm khí tượng quanh Hà Nội"></svg>
 
-                        <!-- East Node: Hải Phòng / Vịnh Bắc Bộ -->
-                        <div class="absolute top-1/2 -right-5 -translate-y-1/2 max-w-[100px] sm:max-w-none bg-slate-900 border border-teal-500/40 px-2.5 py-1 rounded-lg text-center shadow-md">
-                            <div class="text-[10px] font-bold text-teal-300">Đông (Hải Phòng)</div>
-                            <div id="radar-east-val" class="text-[10px] font-mono text-slate-300">--° | --</div>
-                        </div>
-
-                        <!-- South Node: Ninh Bình -->
-                        <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-slate-900 border border-indigo-500/40 px-2.5 py-1 rounded-lg text-center shadow-md">
-                            <div class="text-[10px] font-bold text-indigo-300">Nam (Ninh Bình)</div>
-                            <div id="radar-south-val" class="text-[10px] font-mono text-slate-300">--° | --</div>
-                        </div>
-
-                        <!-- West/NW Node: Hòa Bình / Sơn La -->
-                        <div class="absolute top-1/2 -left-5 -translate-y-1/2 max-w-[100px] sm:max-w-none bg-slate-900 border border-amber-500/40 px-2.5 py-1 rounded-lg text-center shadow-md">
-                            <div class="text-[10px] font-bold text-amber-300">Tây Bắc (Hòa Bình)</div>
-                            <div id="radar-west-val" class="text-[10px] font-mono text-slate-300">--° | --</div>
-                        </div>
-
-                        <!-- Dynamic Wind Flow Arrow Overlay -->
-                        <div id="radar-wind-vector" class="absolute inset-0 pointer-events-none flex items-center justify-center transition-transform duration-700" style="transform: rotate(0deg);">
-                            <div class="w-1 h-full flex flex-col items-center justify-start py-6">
-                                <i class="fa-solid fa-angles-down text-amber-400 text-lg animate-bounce"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-7 sm:mt-3 text-[11px] text-slate-400 text-center">
-                        Mũi tên biểu thị hướng di chuyển của khối khí chủ đạo vào lòng chảo sông Hồng
+                    <div class="mt-4 text-[11px] text-slate-400 text-center">
+                        Mũi tên cam là hướng khối khí chủ đạo đang tiến vào lòng chảo sông Hồng. Vị trí các trạm theo phương vị và khoảng cách thực.
                     </div>
                 </div>
+                
 
                 <!-- Right: 4 Buffer Stations Cards + AI/Logic Diagnostic Report (7 cols) -->
                 <div class="lg:col-span-7 space-y-4">
@@ -1276,6 +1245,112 @@
         // ============================================================================
         // 6. REGIONAL BUFFER & SYNOPTIC AIR MASS DIAGNOSTIC ENGINE
         // ============================================================================
+        // ============================================================================
+        // RADAR VÙNG ĐỆM (SVG): vòng cự ly 50/100/150 km, la bàn, tia quét, trạm theo phương vị & khoảng cách thực
+        // ============================================================================
+        const RADAR = { cx: 180, cy: 180, R: 130, maxKm: 150, center: { lat: 21.0285, lon: 105.8542 } };
+
+        function radarPolar(deg, r) {
+            const a = deg * Math.PI / 180;
+            return [RADAR.cx + r * Math.sin(a), RADAR.cy - r * Math.cos(a)];
+        }
+
+        function geoBearingDistance(lat, lon) {
+            const toRad = d => d * Math.PI / 180;
+            const p1 = toRad(RADAR.center.lat), p2 = toRad(lat), dl = toRad(lon - RADAR.center.lon);
+            const y = Math.sin(dl) * Math.cos(p2);
+            const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+            const bearing = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+            const h = Math.sin((p2 - p1) / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+            return { bearing, km: 2 * 6371 * Math.asin(Math.sqrt(h)) };
+        }
+
+        function radarAqiColor(aqi) {
+            if (aqi <= 50) return '#9CD25A';
+            if (aqi <= 100) return '#EBC53A';
+            if (aqi <= 150) return '#FF751F';
+            if (aqi <= 200) return '#FF5A4D';
+            if (aqi <= 300) return '#B887E0';
+            return '#7A4CA3';
+        }
+
+        function buildRadarFrame() {
+            const svg = document.getElementById('radar-svg');
+            if (!svg) return;
+            const { cx, cy, R } = RADAR;
+            const cream = '#F8F9F0';
+            let s = `<title>Radar vùng đệm khí tượng quanh Hà Nội</title>`;
+            // nền
+            s += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="#223409" fill-opacity="0.75"/>`;
+            // vòng cự ly
+            [50, 100, 150].forEach((km, i) => {
+                const r = R * km / RADAR.maxKm;
+                s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${cream}" stroke-opacity="${i === 2 ? 0.7 : 0.28}" stroke-width="${i === 2 ? 1.4 : 1}"/>`;
+                s += `<text x="${cx + 4}" y="${cy - r + 11}" font-size="9" fill="${cream}" fill-opacity="0.6" class="radar-label">${km}${i === 2 ? ' km' : ''}</text>`;
+            });
+            // tia chữ thập + chéo
+            s += `<g stroke="${cream}" stroke-width="1">`;
+            s += `<line x1="${cx}" y1="${cy - R}" x2="${cx}" y2="${cy + R}" stroke-opacity="0.28"/><line x1="${cx - R}" y1="${cy}" x2="${cx + R}" y2="${cy}" stroke-opacity="0.28"/>`;
+            [45, 135].forEach(d => { const [x1, y1] = radarPolar(d, R), [x2, y2] = radarPolar(d + 180, R); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-opacity="0.1"/>`; });
+            s += `</g>`;
+            // vạch chia độ quanh vòng ngoài
+            for (let d = 0; d < 360; d += 10) {
+                const major = d % 30 === 0, len = d % 90 === 0 ? 11 : (major ? 8 : 4);
+                const [x1, y1] = radarPolar(d, R), [x2, y2] = radarPolar(d, R + len);
+                s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${cream}" stroke-opacity="${major ? 0.75 : 0.4}" stroke-width="${d % 90 === 0 ? 1.6 : 1}"/>`;
+            }
+            // chữ hướng
+            [['B', 0], ['Đ', 90], ['N', 180], ['T', 270]].forEach(([t, d]) => {
+                const [x, y] = radarPolar(d, R + 24);
+                s += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="13" font-weight="700" fill="${cream}">${t}</text>`;
+            });
+            // tia quét
+            s += `<g class="radar-sweep">`;
+            for (let i = 0; i < 14; i++) {
+                const a1 = -(i + 1) * 4, a2 = -i * 4;
+                const [x1, y1] = radarPolar(a1, R), [x2, y2] = radarPolar(a2, R);
+                s += `<path d="M${cx} ${cy} L${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2} Z" fill="${cream}" fill-opacity="${(0.2 * Math.pow(1 - i / 14, 1.6)).toFixed(3)}"/>`;
+            }
+            const [lx, ly] = radarPolar(0, R);
+            s += `<line x1="${cx}" y1="${cy}" x2="${lx}" y2="${ly}" stroke="${cream}" stroke-opacity="0.55" stroke-width="1.2"/></g>`;
+            // mũi tên gió: xuất phát từ vành ngoài tại phương vị gió thổi tới, hướng vào tâm
+            s += `<g id="radar-wind-vector" transform="rotate(0 ${cx} ${cy})">`;
+            s += `<line class="radar-flow" x1="${cx}" y1="${cy - R + 4}" x2="${cx}" y2="${cy - 40}" stroke="#FF751F" stroke-width="2.6" stroke-linecap="round"/>`;
+            s += `<polygon points="${cx - 7},${cy - 44} ${cx + 7},${cy - 44} ${cx},${cy - 31}" fill="#FF751F"/></g>`;
+            // trạm (JS cập nhật) — vẽ sau mũi tên gió để chấm và nhãn luôn nằm trên
+            s += `<g id="radar-blips"></g>`;
+            // tâm Hà Nội
+            s += `<circle cx="${cx}" cy="${cy}" r="27" fill="#3D5919" stroke="${cream}" stroke-width="2"/>`;
+            s += `<text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="9" font-weight="700" fill="${cream}">HÀ NỘI</text>`;
+            s += `<text id="radar-center-temp" x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="14" fill="${cream}">--°</text>`;
+            svg.innerHTML = s;
+        }
+
+        function renderRadarBlips(buffers) {
+            const g = document.getElementById('radar-blips');
+            if (!g) return;
+            const cream = '#F8F9F0';
+            g.innerHTML = buffers.map(b => {
+                const st = BUFFER_STATIONS.find(x => x.id === b.id);
+                if (!st) return '';
+                const { bearing, km } = geoBearingDistance(st.lat, st.lon);
+                const [x, y] = radarPolar(bearing, Math.min(km, RADAR.maxKm) * RADAR.R / RADAR.maxKm);
+                const aqi = Math.round(b.air.us_aqi), t = Math.round(b.weather.temperature_2m);
+                const col = radarAqiColor(aqi);
+                const place = st.name.split(' (')[0];
+                const sx = Math.sin(bearing * Math.PI / 180), cyv = Math.cos(bearing * Math.PI / 180);
+                let tx, ty1, anchor;
+                if (Math.abs(sx) > 0.35) { anchor = sx > 0 ? 'start' : 'end'; tx = x + (sx > 0 ? 11 : -11); ty1 = y - 1; }
+                else { anchor = 'middle'; tx = x; ty1 = cyv < 0 ? y + 21 : y - 17; }
+                return `<g>
+                    <circle class="radar-blip-ring" cx="${x}" cy="${y}" r="5" fill="none" stroke="${col}" stroke-width="1.4"/>
+                    <circle cx="${x}" cy="${y}" r="5" fill="${col}" stroke="#223409" stroke-width="1.5"/>
+                    <text x="${tx}" y="${ty1}" text-anchor="${anchor}" font-size="12.5" font-weight="700" fill="${cream}" class="radar-label">${place}</text>
+                    <text x="${tx}" y="${ty1 + 13}" text-anchor="${anchor}" font-size="11.5" fill="${cream}" class="radar-label">${t}° | <tspan fill="${col}" font-weight="700">AQI ${aqi}</tspan></text>
+                </g>`;
+            }).join('');
+        }
+
         function updateRegionalRadarAndAnalysis(hanoiWeather, hanoiAir, buffers) {
             const hnCur = hanoiWeather.current;
             const hnAqi = Math.round(hanoiAir.current.us_aqi || 0);
@@ -1283,21 +1358,10 @@
             // Update Radar Center
             document.getElementById('radar-center-temp').textContent = `${Math.round(hnCur.temperature_2m)}°`;
 
-            // Rotate wind vector arrow: wind_direction_10m is where wind comes FROM.
-            // Arrow points downward by default (0 deg = blowing from North to South).
-            const vectorEl = document.getElementById('radar-wind-vector');
-            vectorEl.style.transform = `rotate(${hnCur.wind_direction_10m}deg)`;
+            // Mũi tên gió: wind_direction_10m là hướng gió THỔI TỚI (from). Mũi tên đi từ vành ngoài tại phương vị đó vào tâm.
+            document.getElementById('radar-wind-vector').setAttribute('transform', `rotate(${hnCur.wind_direction_10m} ${RADAR.cx} ${RADAR.cy})`);
 
-            // Extract buffer stations
-            const north = buffers.find(b => b.id === 'north');
-            const east = buffers.find(b => b.id === 'east');
-            const south = buffers.find(b => b.id === 'south');
-            const west = buffers.find(b => b.id === 'west');
-
-            if (north) document.getElementById('radar-north-val').textContent = `${Math.round(north.weather.temperature_2m)}° | AQI ${Math.round(north.air.us_aqi)}`;
-            if (east) document.getElementById('radar-east-val').textContent = `${Math.round(east.weather.temperature_2m)}° | AQI ${Math.round(east.air.us_aqi)}`;
-            if (south) document.getElementById('radar-south-val').textContent = `${Math.round(south.weather.temperature_2m)}° | AQI ${Math.round(south.air.us_aqi)}`;
-            if (west) document.getElementById('radar-west-val').textContent = `${Math.round(west.weather.temperature_2m)}° | AQI ${Math.round(west.air.us_aqi)}`;
+            renderRadarBlips(buffers);
 
             // Render 4 Station Cards
             const grid = document.getElementById('buffer-stations-grid');
@@ -1676,6 +1740,7 @@
         }
 
         window.onload = function () {
+            buildRadarFrame();
             loadSavedDistrict();
             renderDistrictSelector();
             syncOfflineBanner();
