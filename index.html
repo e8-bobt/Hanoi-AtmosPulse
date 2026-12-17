@@ -818,14 +818,34 @@
 
         // Ghi nhớ khu vực đã chọn (localStorage, bọc try/catch vì có thể bị chặn ở chế độ riêng tư)
         const DISTRICT_KEY = 'atmospulse.district';
-        function loadSavedDistrict() {
+        const hasExtStorage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
+
+        // Lưu ở HAI nơi (localStorage + chrome.storage nếu là extension) kèm dấu thời gian; khi mở lại lấy bản mới nhất.
+        // Nhờ vậy một nơi bị lỗi/bị xóa vẫn không làm khu vực "tự quay về" mặc định hoặc một khu cũ.
+        function readLocalDistrict() {
             try {
-                const saved = HANOI_DISTRICTS.find(d => d.id === localStorage.getItem(DISTRICT_KEY));
-                if (saved) currentDistrict = saved;
+                const raw = localStorage.getItem(DISTRICT_KEY);
+                if (!raw) return null;
+                if (raw.startsWith('{')) { const o = JSON.parse(raw); return o && o.id ? o : null; }
+                return { id: raw, t: 0 };               // định dạng cũ: chỉ có id
+            } catch (e) { return null; }
+        }
+        async function loadSavedDistrict() {
+            const cands = [readLocalDistrict()];
+            try {
+                if (hasExtStorage) {
+                    const r = await chrome.storage.local.get([DISTRICT_KEY, DISTRICT_KEY + '.t']);
+                    if (r[DISTRICT_KEY]) cands.push({ id: r[DISTRICT_KEY], t: r[DISTRICT_KEY + '.t'] || 0 });
+                }
             } catch (e) { /* bỏ qua */ }
+            const best = cands.filter(Boolean).sort((a, b) => (b.t || 0) - (a.t || 0))[0];
+            const saved = best && HANOI_DISTRICTS.find(d => d.id === best.id);
+            if (saved) currentDistrict = saved;
         }
         function saveDistrict(id) {
-            try { localStorage.setItem(DISTRICT_KEY, id); } catch (e) { /* bỏ qua */ }
+            const t = Date.now();
+            try { localStorage.setItem(DISTRICT_KEY, JSON.stringify({ id, t })); } catch (e) { /* bỏ qua */ }
+            try { if (hasExtStorage) chrome.storage.local.set({ [DISTRICT_KEY]: id, [DISTRICT_KEY + '.t']: t }); } catch (e) { /* bỏ qua */ }
         }
         let cachedMainWeather = null;
         let cachedMainAir = null;
@@ -1755,9 +1775,15 @@
             window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW lỗi:', err)));
         }
 
-        window.onload = function () {
+        // Các nút khu vực dùng data-action (không dùng onclick nội tuyến) → ủy quyền sự kiện tại đây
+        document.addEventListener('click', e => {
+            const el = e.target.closest('[data-action="district"]');
+            if (el && e.isTrusted) selectDistrict(el.dataset.id);   // chỉ nhận thao tác thật của người dùng
+        });
+
+        window.onload = async function () {
             buildRadarFrame();
-            loadSavedDistrict();
+            await loadSavedDistrict();
             renderDistrictSelector();
             syncOfflineBanner();
             fetchAllData(false);
